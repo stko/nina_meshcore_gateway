@@ -15,6 +15,7 @@
             "name": "Python-Debugger: Nina Meshcore Gateway",
             "type": "debugpy",
             "request": "launch",
+            "cwd": "${workspaceFolder}/python",
             "program": "nina_meshcore_gateway.py",
             "console": "integratedTerminal"
         }
