@@ -17,5 +17,5 @@ if __name__ == "__main__":
     )
 
     args = parser.parse_args()
-    was = Was()
+    was = Was(__file__)
     was.run(custom_plugins_dir=[os.path.abspath(args.plugins)])

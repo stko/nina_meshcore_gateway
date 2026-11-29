@@ -45,7 +45,7 @@ class SplPlugin(SplThread):
             "dwd_listen.json",
             {
                 "url": "https://www.dwd.de/DWD/warnungen/warnapp/json/warnings.json",
-                "states": {"niedersachsen": ["wesermarsch"]},
+                "states": {"niedersachsen": ["wesermarsch", "Heidekreis"]},
                 "poll_interval": 60,
                 "info_fields": [
                     "state",
@@ -108,7 +108,7 @@ class SplPlugin(SplThread):
             new_messages = self.filter_messages_by_state(new_messages)
             if new_messages:
                 with self.lock:
-                    diff = self.new_dict_elements(self.messages, new_messages)
+                    diff = self.new_list_elements(self.messages, new_messages)
                     if diff:
                         msg_fields = self.config.read("info_fields", [])
                         for msg in diff:
@@ -128,36 +128,45 @@ class SplPlugin(SplThread):
                             )
             time.sleep(self.config.read("poll_interval", 60))
 
-
     def plugin_stop(self):
         self.run_flag = False
 
     # ------ plugin specific routines
 
-    def new_dict_elements(self, old_dict, new_dict):
+    def new_list_elements(self, old_list, new_list):
         """
-        Returns a dictionary containing the elements that are present in new_dict but not in old_dict.
+        goes through two list of dicts. Returns a list containing the dicts that are present in new_dict but not in old_dict.
         """
-        result = {}
-        if type(old_dict) is not type(new_dict):
-            return new_dict
-        if isinstance(new_dict, dict):
-            for k, v in new_dict.items():
-                if k not in old_dict:
-                    result[k] = v
-                elif isinstance(v, dict) and isinstance(old_dict[k], dict):
-                    nested_result = self.new_dict_elements(old_dict[k], v)
-                    if nested_result:
-                        result[k] = nested_result
-        elif isinstance(new_dict, list):
-            for i, v in enumerate(new_dict):
-                if i >= len(old_dict):
-                    result[i] = v
-                elif isinstance(v, dict) and isinstance(old_dict[i], dict):
-                    nested_result = self.new_dict_elements(old_dict[i], v)
-                    if nested_result:
-                        result[i] = nested_result
+        result = []
+        for new_dict in new_list:
+            is_also_in_old_dict = False
+            for old_dict in old_list:
+                delta_dict = self.recursive_diff(new_dict, old_dict)
+                if not delta_dict:
+                    is_also_in_old_dict = True
+                    break
+            if not is_also_in_old_dict:
+                result.append(new_dict)
         return result
+
+    def recursive_diff(self, data, temp_data):
+        """this routine is taken from https://github.com/cjohnweb/python-dict-recursive-diff/blob/master/recursive_diff.py"""
+        new_data = {}
+        for k in data.keys():
+            if isinstance(data[k], dict):
+                if k not in temp_data:
+                    temp_data[k] = {}
+                temp = self.recursive_diff(data[k], temp_data[k])
+                if temp:
+                    new_data[k] = {}
+                    new_data[k] = temp
+            else:
+                if k in temp_data:
+                    if data[k] != temp_data[k]:
+                        new_data[k] = data[k]
+                else:
+                    new_data[k] = data[k]
+        return new_data
 
     def filter_messages_by_state(self, messages):
         """filters the messages by state and region"""

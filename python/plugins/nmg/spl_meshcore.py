@@ -110,7 +110,7 @@ class SplPlugin(SplThread):
             "backup",
             "meshcore.json",
             {
-                "channels": {},
+                "channels": {"dwd": ["4d4295da8a2e46715953382bfe20af98"]},
                 "users": {
                     "dwd": [
                         "6d1d1956a7f193aaa789ad5847b2565add244636af38e2ed49c72cd57343ed99"
@@ -413,9 +413,13 @@ class SplPlugin(SplThread):
         chunks = chunk_message(text)
         logger.info("[TX CH%s] Sending %d chunk(s)...", channel_idx, len(chunks))
 
+        return  # stop for debugging reasons
+
         for i, chunk in enumerate(chunks):
             try:
-                result = await self._mc.commands.send_chan_msg(channel_idx, chunk)
+                result = await self._mc.commands.send_chan_msg(
+                    int(channel_idx, 16), chunk
+                )
                 if result.type == EventType.ERROR:
                     logger.error(
                         "Failed to send channel chunk %d: %s", i + 1, result.payload
