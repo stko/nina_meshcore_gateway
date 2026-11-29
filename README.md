@@ -2,6 +2,8 @@
 
 Das Nina MeshCore Gateway (NMG) überträgt Meldungen aus dem Internet vom Nina Warndienst und Deutschen Wetterdienst ins lokale MeshCore- Netzwerk.
 
+![Screen](images/meshcore_screen.png)
+
 Dies ist speziell gedacht für die Rettungsleitstellen, die selbst bei Strom- und Netzausfall noch per Notstrom und Satelliten-Internet mit der Aussenwelt in Verbindung stehen.
 
 ## Wie sieht der Aufbau aus?
