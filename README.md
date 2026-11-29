@@ -7,7 +7,7 @@ Das Nina MeshCore Gateway (NMG) überträgt Meldungen aus dem Internet vom Nina 
 Dies ist speziell gedacht für die Rettungsleitstellen, die selbst bei Strom- und Netzausfall noch per Notstrom und Satelliten-Internet mit der Aussenwelt in Verbindung stehen.
 
 ## Wie sieht der Aufbau aus?
-Die Software selber läuft zwar auf jedem Rechner, das Komplettpacket lässt sich aber per Ansible auf einen jungfräulichen Raspberry übertragen und läuft da als Black Box unbeaufsichtigt 24/7 (ausser man würde sie um ein User Interface erweitern, siehe unten)
+Die Software selber läuft zwar auf jedem Rechner, das Komplettpacket lässt sich aber per Ansible auf einem frisch aufgesetzten Raspberry übertragen und läuft da als Black Box unbeaufsichtigt 24/7 (ausser man würde sie um ein User Interface erweitern, siehe unten)
 
 ## Die Software- Architektur
 Konzeptionell funktioniert NMG genauso wie "die Mutter aller Gateways", der Implementierung von https://jonathansalim.de/#nina
