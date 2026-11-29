@@ -1,0 +1,152 @@
+---
+- name: Deploy nmg on Raspberry Pi
+  hosts: nmg_devices
+  become: yes
+
+  vars:
+    user: pi
+    home_dir: "/home/pi"
+    nmg_dir: "{{ home_dir }}/nmg"
+    docker_compose_version: "v2.23.3"
+    ansible_python_interpreter: /usr/bin/python3
+
+  tasks:
+
+    #disable while testing & debugging
+    - name: Update & upgrade packages
+      apt:
+        update_cache: yes
+        upgrade: no
+        cache_valid_time: 3600
+
+
+    - name: Install required packages
+      apt:
+        name:
+          - git
+          - python3-venv
+          - python3-pip
+          - python3-virtualenv
+          - libxml2-dev
+          - libxslt1-dev
+          - python3-flask-sockets
+          - python3-setuptools
+          - python3-wheel
+        state: present
+
+    - name: ensures {{ nmg_dir }} dir exists
+      file: 
+        path: "{{ nmg_dir }}"
+        state: directory
+      become: yes
+      become_user: '{{ user }}'
+
+
+
+    - name: ensures {{ nmg_dir }} volumes/backup exists
+      file: 
+        path: "{{ nmg_dir }}/volumes/backup"
+        state: directory
+      become: yes
+      become_user: '{{ user }}'
+
+
+
+
+# copy the nmg code to the raspberry pi, we can use git clone or copy the files directly, depending on your preference and setup
+# https://stackoverflow.com/a/62116709/1927807
+
+    - name: Copy nmg code to Raspberry Pi
+      copy:
+        src: "{{ item }}"
+        dest: "{{ nmg_dir }}"
+        owner: "{{ user }}"
+        group: "{{ user }}"
+        mode: '0755'
+      become: yes
+      become_user: '{{ user }}'
+      with_fileglob: # fileglob only works on pattern, but not on directories, so we need to copy the files and directories separately, we can use with_fileglob for the files and with_items for the directories
+        - "../python/*.py"
+        - "../python/*.json"
+
+
+    - name: Copy nmg code to Raspberry Pi
+      copy:
+        src: "{{ item }}"
+        dest: "{{ nmg_dir }}"
+        owner: "{{ user }}"
+        group: "{{ user }}"
+        mode: '0755'
+      become: yes
+      become_user: '{{ user }}'
+      with_items:
+        - "../python/requirements.txt"
+        - "../python/plugins"
+        - "../python/common"
+        - "../static"
+
+  # copy some config files
+    - name: Copy WAS config files to Raspberry Pi
+      copy:
+        src: "./was_configs/"
+        dest: "{{ nmg_dir }}/volumes/backup"
+        owner: "{{ user }}"
+        group: "{{ user }}"
+        mode: '0755'
+      become: yes
+      become_user: '{{ user }}'
+
+
+    - name: Install Python dependencies
+      ansible.builtin.pip:
+        requirements: "{{ nmg_dir }}/requirements.txt"
+        virtualenv: "{{ nmg_dir }}/.venv"
+        virtualenv_python: python3
+        virtualenv_site_packages: yes
+        extra_args: --no-cache-dir
+      become: yes
+      become_user: '{{ user }}'
+      register: pip_result
+
+    - name: Create the nina_meshcore_gateway system service
+      become: true
+      copy:
+        dest: "/etc/systemd/system/nina_meshcore_gateway.service"
+        content: |
+          [Unit]
+          Description=Nina Meshcore Gateway Service
+          After=network.target
+
+          [Service]
+          ExecStart={{ nmg_dir }}/.venv/bin/python nina_meshcore_gateway.py
+          WorkingDirectory={{ nmg_dir }}
+          Restart=always
+
+          [Install]
+          WantedBy=multi-user.target
+
+    - name: Create the reboot script for the GPIO button
+      become: true
+      copy:
+        dest: "/etc/systemd/system/raspireboot.service"
+        content: |
+          [Unit]
+          Description=Raspi GPIO Button Reboot Service
+          After=network.target
+
+          [Service]
+          ExecStart={{ nmg_dir }}/.venv/bin/python raspi_reboot.py
+          WorkingDirectory={{ nmg_dir }}
+          Restart=always
+
+          [Install]
+          WantedBy=multi-user.target
+
+    - name: Enable and start services
+      systemd:
+        name: "{{ item }}"
+        enabled: yes
+        state: started
+      loop:
+        - raspireboot.service    
+        - nina_meshcore_gateway.service
