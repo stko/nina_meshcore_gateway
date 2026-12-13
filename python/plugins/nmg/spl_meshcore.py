@@ -140,6 +140,7 @@ class SplPlugin(SplThread):
         self._mc: Optional[MeshCore] = None  # MeshCore instance
         self._on_message: Optional[Callable] = None
         self._contacts_cache: dict = {}
+        self.channels: dict = {}
 
         # a masterpiece of https://gist.github.com/dmfigol/3e7d5b84a16d076df02baa9f53271058
         # a coroutine in its own thread
@@ -217,13 +218,15 @@ class SplPlugin(SplThread):
                 )
             )
         channel_list = self.config.read("channels", {}).get(source, [])
-        for channel_idx in channel_list:
-            asyncio.run(
-                self.send_channel_message(
-                    channel_idx,
-                    text,
+        for secret in channel_list:
+            channel_idx = self.get_channel_idx_by_secret(secret)
+            if channel_idx is not None:
+                asyncio.run(
+                    self.send_channel_message(
+                        channel_idx,
+                        text,
+                    )
                 )
-            )
 
     async def connect(self):
         """Establish serial connection to MeshCore device."""
@@ -247,6 +250,20 @@ class SplPlugin(SplThread):
             logger.exception("Failed to connect to MeshCore device:")
             raise
 
+    def get_channel_idx_by_name(self, name: str) -> Optional[int]:
+        """Get the channel index for a given channel name."""
+        for idx, channel in self.channels.items():
+            if channel.get("channel_name") == name:
+                return idx
+        return None
+
+    def get_channel_idx_by_secret(self, secret: str) -> Optional[int]:
+        """Get the channel index for a given channel secret."""
+        for idx, channel in self.channels.items():
+            if channel.get("channel_secret", 0).hex() == secret:
+                return idx
+        return None
+
     async def _refresh_contacts(self):
         """Refresh the local contacts cache from the device."""
         try:
@@ -256,6 +273,20 @@ class SplPlugin(SplThread):
             if result.type == EventType.ERROR:
                 logger.error("Error getting contacts: %s", result.payload)
                 return
+            for channel_idx in range(0, 256):
+                print(f"Getting info for channel {channel_idx}...")
+                result = await self._mc.commands.get_channel(channel_idx)
+
+                if result.type == EventType.CHANNEL_INFO:
+                    payload = result.payload
+                    print(f"Channel {payload.get('channel_idx', 'Unknown')}:")
+                    print(f"  Name: {payload.get('channel_name', 'Unknown')}")
+                    print(f"  Secret: {payload.get('channel_secret', b'').hex()}")
+                    self.channels[channel_idx] = payload
+                elif result.type == EventType.ERROR:
+                    print(f"Error getting channel info: {result.payload}")
+                else:
+                    print(f"Unexpected response: {result.type}")
 
             # ok = await self._mc.ensure_contacts()
             contacts = result.payload or {}
@@ -413,13 +444,9 @@ class SplPlugin(SplThread):
         chunks = chunk_message(text)
         logger.info("[TX CH%s] Sending %d chunk(s)...", channel_idx, len(chunks))
 
-        return  # stop for debugging reasons
-
         for i, chunk in enumerate(chunks):
             try:
-                result = await self._mc.commands.send_chan_msg(
-                    int(channel_idx, 16), chunk
-                )
+                result = await self._mc.commands.send_chan_msg(channel_idx, chunk)
                 if result.type == EventType.ERROR:
                     logger.error(
                         "Failed to send channel chunk %d: %s", i + 1, result.payload
