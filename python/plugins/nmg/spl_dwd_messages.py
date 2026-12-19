@@ -44,9 +44,6 @@ class SplPlugin(SplThread):
             "backup",
             "dwd_listen.json",
             {
-                "url": "https://www.dwd.de/DWD/warnungen/warnapp/json/warnings.json",
-                "states": {"niedersachsen": ["wesermarsch", "Heidekreis"]},
-                "poll_interval": 60,
                 "info_fields": [
                     "state",
                     "regionName",
@@ -54,6 +51,9 @@ class SplPlugin(SplThread):
                     "description",
                     "instruction",
                 ],
+                "poll_interval": 60,
+                "states": {"niedersachsen": ["wesermarsch"]},
+                "url": "https://www.dwd.de/DWD/warnungen/warnapp/json/warnings.json",
             },
         )  # set defaults
 

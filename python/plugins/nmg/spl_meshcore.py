@@ -110,11 +110,21 @@ class SplPlugin(SplThread):
             "backup",
             "meshcore.json",
             {
-                "channels": {"dwd": ["4d4295da8a2e46715953382bfe20af98"]},
+                "channels": {
+                    "dwd": [
+                        "e0c80fce7741addef4c4df146b9d83e9"  # '#dwd-wesermarsch' channel secret
+                    ],
+                    "nina": [
+                        "8893d8ad8169eccbedf83dd20341fb81"  # '#nina-wesermarsch' channel secret
+                    ],
+                },
                 "users": {
                     "dwd": [
                         "6d1d1956a7f193aaa789ad5847b2565add244636af38e2ed49c72cd57343ed99"
-                    ]
+                    ],
+                    "nina": [
+                        "6d1d1956a7f193aaa789ad5847b2565add244636af38e2ed49c72cd57343ed99"  # '#nina-wesermarsch' user secret
+                    ],
                 },
                 "connection": {
                     "type": "serial",  # or "tcp"
@@ -269,27 +279,27 @@ class SplPlugin(SplThread):
         try:
             if not self._mc:
                 raise RuntimeError("Not connected. Call connect() first.")
-            result = await self._mc.commands.get_contacts()
-            if result.type == EventType.ERROR:
-                logger.error("Error getting contacts: %s", result.payload)
+            contacts_list = await self._mc.commands.get_contacts()
+            if contacts_list.type == EventType.ERROR:
+                logger.error("Error getting contacts: %s", contacts_list.payload)
                 return
             for channel_idx in range(0, 256):
                 print(f"Getting info for channel {channel_idx}...")
-                result = await self._mc.commands.get_channel(channel_idx)
+                single_channel = await self._mc.commands.get_channel(channel_idx)
 
-                if result.type == EventType.CHANNEL_INFO:
-                    payload = result.payload
+                if single_channel.type == EventType.CHANNEL_INFO:
+                    payload = single_channel.payload
                     print(f"Channel {payload.get('channel_idx', 'Unknown')}:")
                     print(f"  Name: {payload.get('channel_name', 'Unknown')}")
                     print(f"  Secret: {payload.get('channel_secret', b'').hex()}")
                     self.channels[channel_idx] = payload
-                elif result.type == EventType.ERROR:
-                    print(f"Error getting channel info: {result.payload}")
+                elif single_channel.type == EventType.ERROR:
+                    print(f"Error getting channel info: {single_channel.payload}")
                 else:
-                    print(f"Unexpected response: {result.type}")
+                    print(f"Unexpected response: {single_channel.type}")
 
             # ok = await self._mc.ensure_contacts()
-            contacts = result.payload or {}
+            contacts = contacts_list.payload or {}
             self._contacts_cache = {}
             for key, contact in contacts.items():
                 pk = contact.get("public_key", key)
