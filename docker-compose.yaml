@@ -1,0 +1,15 @@
+services:
+  nina_meshcore_gateway:
+    build:
+      context: https://github.com/stko/nina_meshcore_gateway.git #git repo link
+      dockerfile: ./Dockerfile #Dockerfile path in repo
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./config:/python/volumes
+    devices:
+      - /dev/ttyACM0:/dev/ttyACM0
+    restart: always
+
+#volumes:
+ # config:
